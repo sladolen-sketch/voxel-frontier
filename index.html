@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#172b25">
+<title>VOXEL FRONTIER</title>
+<style>
+:root{color-scheme:dark;--bg:#101b19;--panel:#1b2d28;--line:#38534a;--accent:#a6d66f;--text:#edf5e9}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#28453a,#101b19 70%);color:var(--text);font:15px system-ui,sans-serif;min-height:100vh;overflow:hidden}
+header{height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #476052;background:#13231fdd}
+.brand{font-weight:900;letter-spacing:2px}.brand span{color:var(--accent)}.sub{font-size:10px;color:#a7b9ad;letter-spacing:2px}
+main{height:calc(100dvh - 62px);display:flex;flex-direction:column;max-width:900px;margin:auto;padding:12px;gap:10px}
+.stats{display:flex;justify-content:space-between;color:#b9cbbb;font-size:12px}
+.stage{position:relative;flex:1;min-height:180px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(#203d36,#172b27);overflow:hidden;box-shadow:0 12px 35px #0005}
+canvas{width:100%;height:100%;display:block;touch-action:manipulation}
+.hint{position:absolute;left:12px;top:10px;font-size:11px;color:#d0dfd2;background:#10201bbd;padding:7px 10px;border-radius:9px;pointer-events:none}
+.panel{background:#1b2d28eF;border:1px solid var(--line);border-radius:16px;padding:10px}
+.section{font-size:10px;letter-spacing:2px;color:#9eb4a4;margin:0 0 8px}
+.hotbar{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.block{border:1px solid #496257;background:#253b33;border-radius:11px;padding:8px 3px;color:white;display:grid;justify-items:center;gap:4px;font-size:10px;min-width:0}
+.block.active{border:2px solid var(--accent);background:#354b36;box-shadow:0 0 0 2px #a6d66f22}
+.swatch{width:23px;height:23px;border-radius:6px;border:1px solid #ffffff55;box-shadow:inset -5px -5px #0002}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.action{border:1px solid var(--line);border-radius:12px;background:#294137;color:var(--text);padding:12px 6px;font-weight:700}
+.action.primary{background:var(--accent);color:#17251b;border-color:var(--accent)}
+footer{text-align:center;color:#81988a;font-size:10px;padding-bottom:2px}
+@media(min-width:650px){main{padding:16px}.panel{padding:12px}.block{padding:10px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">VOXEL <span>FRONTIER</span></div><div class="sub">BUILD YOUR OWN WORLD</div></div><div aria-label="Prototype version">ALPHA 0.1</div></header>
+<main>
+<div class="stats"><span id="coords">WORLD  ·  0, 0</span><span id="count">BLOCKS  ·  0</span></div>
+<section class="stage"><canvas id="world" aria-label="Isometric block world"></canvas><div class="hint">Tap a tile to select it</div></section>
+<section class="panel"><p class="section">SELECT BLOCK</p><div class="hotbar" id="hotbar"></div></section>
+<div class="actions"><button class="action primary" id="place">＋ PLACE</button><button class="action" id="remove">− REMOVE</button><button class="action" id="reset">↻ RESET</button></div>
+<footer>VOXEL FRONTIER · EARLY PLAYABLE PROTOTYPE</footer>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+const types=[['Grass','#78b95d','#4b8b48','#a0d77a'],['Dirt','#a9784d','#795033','#c39262'],['Stone','#9aa5a0','#697771','#c3ccc5'],['Water','#4b9ed0','#286b9e','#7cc9ec'],['Sand','#d8c17b','#aa9052','#f0dda0']];
+let world={},selected='0,0',active=0,origin={x:0,y:0},tileW=42,tileH=22;
+const key=(x,y)=>x+','+y;
+for(let y=-4;y<=4;y++)for(let x=-5;x<=5;x++)world[key(x,y)]=(x+y)%7===0?2:((x*3+y*5)%11===0?1:0);
+function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=r.width*d;canvas.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);tileW=Math.min(48,r.width/15);tileH=tileW*.52;origin={x:r.width/2,y:r.height*.48};draw()}
+function iso(x,y,z=0){return {x:origin.x+(x-y)*tileW/2,y:origin.y+(x+y)*tileH/2-z*tileH*.85}}
+function poly(points,color){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#14251e55';ctx.lineWidth=1;ctx.stroke()}
+function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);ctx.fillStyle='#203d36';ctx.fillRect(0,0,w,h);
+for(let y=-7;y<=7;y++)for(let x=-8;x<=8;x++){const p=iso(x,y);poly([{x:p.x,y:p.y},{x:p.x+tileW/2,y:p.y+tileH/2},{x:p.x,y:p.y+tileH},{x:p.x-tileW/2,y:p.y+tileH/2}],'#315449')}
+const entries=Object.entries(world).map(([k,t])=>{const [x,y]=k.split(',').map(Number);return{x,y,t}}).sort((a,b)=>(a.x+a.y)-(b.x+b.y));
+for(const b of entries){const p=iso(b.x,b.y),c=types[b.t]||types[0],z=tileH*.8;
+poly([{x:p.x-tileW/2,y:p.y+tileH/2},{x:p.x,y:p.y+tileH},{x:p.x,y:p.y+tileH+z},{x:p.x-tileW/2,y:p.y+tileH/2+z}],c[2]);
+poly([{x:p.x,y:p.y+tileH},{x:p.x+tileW/2,y:p.y+tileH/2},{x:p.x+tileW/2,y:p.y+tileH/2+z},{x:p.x,y:p.y+tileH+z}],c[1]);
+poly([{x:p.x,y:p.y},{x:p.x+tileW/2,y:p.y+tileH/2},{x:p.x,y:p.y+tileH},{x:p.x-tileW/2,y:p.y+tileH/2}],c[0]);
+poly([{x:p.x,y:p.y},{x:p.x+tileW/2,y:p.y+tileH/2},{x:p.x,y:p.y+tileH},{x:p.x-tileW/2,y:p.y+tileH/2}],c[3]+'55');
+if(key(b.x,b.y)===selected){ctx.strokeStyle='#e5ff9c';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+tileW/2,p.y+tileH/2);ctx.lineTo(p.x,p.y+tileH);ctx.lineTo(p.x-tileW/2,p.y+tileH/2);ctx.closePath();ctx.stroke()}
+}
+document.getElementById('count').textContent='BLOCKS  ·  '+Object.keys(world).length;
+document.getElementById('coords').textContent='SELECTED  ·  '+selected;
+}
+function makeBar(){const bar=document.getElementById('hotbar');types.forEach((t,i)=>{const b=document.createElement('button');b.className='block'+(i===active?' active':'');b.innerHTML='<span class="swatch" style="background:'+t[0]+'"></span>'+t[0];b.onclick=()=>{active=i;makeBar()};bar.appendChild(b)})}
+function pick(e){const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,dist=1e9;for(let y=-9;y<=9;y++)for(let x=-9;x<=9;x++){const p=iso(x,y),dx=mx-p.x,dy=my-(p.y+tileH/2),d=Math.abs(dx)/(tileW/2)+Math.abs(dy)/(tileH/2);if(d<dist&&d<=1.1){dist=d;best=key(x,y)}}if(best){selected=best;draw()}}
+canvas.addEventListener('pointerdown',pick);
+document.getElementById('place').onclick=()=>{world[selected]=active;draw()};
+document.getElementById('remove').onclick=()=>{delete world[selected];draw()};
+document.getElementById('reset').onclick=()=>{world={};for(let y=-4;y<=4;y++)for(let x=-5;x<=5;x++)world[key(x,y)]=0;selected='0,0';draw()};
+window.addEventListener('keydown',e=>{let [x,y]=selected.split(',').map(Number);if(e.key==='ArrowUp')y--;else if(e.key==='ArrowDown')y++;else if(e.key==='ArrowLeft')x--;else if(e.key==='ArrowRight')x++;else return;selected=key(x,y);draw()});
+makeBar();new ResizeObserver(resize).observe(canvas);
+})();
+</script>
+</body></html>
